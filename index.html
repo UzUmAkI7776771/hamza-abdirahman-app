@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hamza and Abdirahman's App</title>
+<meta name="claude:search" content="Hamza and Abdirahman's App: a mobile-first anime streaming app home screen with a search bar, genre filters and a grid of poster cards. Tapping a card opens a details sheet with a Watch button. Shows sample data, and loads live data from AniList when hosted. Styled in indigo and sakura pink, similar to Crunchyroll or AniList browse screens.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
+<style>
+:root{
+  --bg:#F6F2FF;--surface:#FFFFFF;--text:#231A45;--muted:#6C6390;--line:#DDD5F5;--accent:#E8365A;--on-accent:#FFFFFF;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#1B1533;--surface:#2A2150;--text:#F4EEFF;--muted:#A99FD0;--line:#3D3270;--accent:#FF6F8E;--on-accent:#1B1533}
+}
+:root[data-theme="dark"]{--bg:#1B1533;--surface:#2A2150;--text:#F4EEFF;--muted:#A99FD0;--line:#3D3270;--accent:#FF6F8E;--on-accent:#1B1533}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+header{padding:20px 16px 8px;max-width:720px;margin:0 auto}
+h1{font-size:1.7rem;line-height:1.1;font-weight:800;margin:0 0 14px;letter-spacing:-.02em}
+h1 span{color:var(--accent)}
+.search{width:100%;padding:13px 16px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:1rem}
+.search:focus-visible,.chip:focus-visible,.card:focus-visible,.close:focus-visible,.watch:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
+.chip{flex:none;padding:8px 16px;border-radius:999px;border:1.5px solid var(--line);background:transparent;color:var(--text);font:inherit;font-size:.9rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+main{max-width:720px;margin:0 auto;padding:8px 16px 40px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+@media(min-width:560px){.grid{grid-template-columns:repeat(3,1fr)}}
+.card{all:unset;display:block;cursor:pointer;border-radius:14px}
+.poster{aspect-ratio:2/3;border-radius:14px;padding:12px;display:flex;flex-direction:column;justify-content:flex-end;color:#fff;font-weight:800;font-size:1.15rem;line-height:1.1;position:relative;overflow:hidden}
+.poster::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.55),transparent 55%)}
+.poster b{position:relative;z-index:1}
+.hasimg b,.hasimg::after{display:none}
+.meta{padding:8px 2px 0;font-size:.85rem;color:var(--muted)}
+.meta strong{display:block;color:var(--text);font-size:.95rem;font-weight:600}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);padding:40px 0}
+.sheet{position:fixed;inset:0;background:rgba(10,6,25,.6);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.sheet.open{display:flex}
+.panel{background:var(--surface);width:100%;max-width:720px;border-radius:22px 22px 0 0;padding:22px 20px calc(24px + env(safe-area-inset-bottom,0px));max-height:85vh;overflow:auto}
+.panel h2{margin:0 0 4px;font-size:1.5rem}
+.panel p{color:var(--muted);line-height:1.5;margin:8px 0 18px}
+.row{display:flex;gap:10px}
+.watch{flex:1;padding:14px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:800;font-size:1rem;cursor:pointer}
+.close{padding:14px 18px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--text);font:inherit;cursor:pointer}
+.note{font-size:.8rem;color:var(--muted);margin-top:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Hamza and Abdirahman’s <span>App</span></h1>
+  <input class="search" id="q" type="search" placeholder="Search anime" aria-label="Search anime" autocomplete="off">
+  <div class="chips" id="chips" role="group" aria-label="Genres"></div>
+  <div class="note" id="src"></div>
+</header>
+<main><div class="grid" id="grid"></div></main>
+
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="st">
+  <div class="panel">
+    <h2 id="st"></h2>
+    <div id="sm" style="color:var(--muted);font-size:.9rem"></div>
+    <p id="sd"></p>
+    <div class="row">
+      <button class="watch" id="watch">Watch episode 1</button>
+      <button class="close" id="close">Close</button>
+    </div>
+    <div class="note" id="note" hidden>Video player comes in the next step.</div>
+  </div>
+</div>
+
+<script>
+var ANIME=[
+ {t:"Demon Slayer",g:"Action",e:44,y:2019,d:"A boy becomes a demon hunter to save his sister.",c:["#E8365A","#3A1C71"]},
+ {t:"Jujutsu Kaisen",g:"Action",e:47,y:2020,d:"Students fight cursed spirits in modern Tokyo.",c:["#4776E6","#1B1533"]},
+ {t:"Spy x Family",g:"Comedy",e:37,y:2022,d:"A spy, an assassin and a telepath pose as a family.",c:["#F2994A","#E8365A"]},
+ {t:"Haikyu!!",g:"Sports",e:85,y:2014,d:"A short boy chases his dream of playing top-level volleyball.",c:["#F7971E","#FF512F"]},
+ {t:"Your Name",g:"Romance",e:1,y:2016,d:"Two strangers swap bodies and search for each other.",c:["#FF9A9E","#6A82FB"]},
+ {t:"Frieren",g:"Fantasy",e:28,y:2023,d:"An elf mage looks back on her journey with the hero party.",c:["#56CCF2","#2F80ED"]},
+ {t:"Blue Lock",g:"Sports",e:24,y:2022,d:"Japan locks up 300 strikers to create the best forward in the world.",c:["#1FA2FF","#12D8FA"]},
+ {t:"Kaguya-sama",g:"Comedy",e:37,y:2019,d:"Two top students battle to make the other confess first.",c:["#EE9CA7","#C33764"]}
+];
+var genres=["All"].concat(ANIME.map(function(a){return a.g}).filter(function(g,i,arr){return arr.indexOf(g)===i}));
+var active="All",q=document.getElementById("q"),grid=document.getElementById("grid"),chips=document.getElementById("chips");
+var sheet=document.getElementById("sheet");
+
+function drawChips(){
+  chips.innerHTML="";
+  genres.forEach(function(g){
+    var b=document.createElement("button");
+    b.className="chip";b.textContent=g;b.setAttribute("aria-pressed",String(g===active));
+    b.onclick=function(){active=g;drawChips();drawGrid()};
+    chips.appendChild(b);
+  });
+}
+function drawGrid(){
+  var s=q.value.trim().toLowerCase();
+  var list=ANIME.filter(function(a){return (active==="All"||a.g===active)&&a.t.toLowerCase().indexOf(s)>-1});
+  grid.innerHTML="";
+  if(!list.length){grid.innerHTML='<div class="empty">No anime found. Try another name or genre.</div>';return}
+  list.forEach(function(a){
+    var el=document.createElement("button");el.className="card";
+    var p=document.createElement("div");p.className="poster"+(a.img?" hasimg":"");
+    p.style.background=a.img?'url("'+a.img+'") center/cover':"linear-gradient(160deg,"+a.c[0]+","+a.c[1]+")";
+    p.innerHTML="<b></b>";p.firstChild.textContent=a.t;
+    var m=document.createElement("div");m.className="meta";
+    m.innerHTML="<strong></strong><span></span>";
+    m.firstChild.textContent=a.t;m.lastChild.textContent=a.g+(a.y?", "+a.y:"");
+    el.appendChild(p);el.appendChild(m);
+    el.onclick=function(){openSheet(a)};
+    grid.appendChild(el);
+  });
+}
+function openSheet(a){
+  document.getElementById("st").textContent=a.t;
+  document.getElementById("sm").textContent=a.g+(a.y?", "+a.y:"")+", "+(a.e?a.e+(a.e===1?" episode":" episodes"):"Episodes unknown");
+  document.getElementById("sd").textContent=a.d;
+  document.getElementById("note").hidden=true;
+  sheet.classList.add("open");
+  document.getElementById("watch").focus();
+}
+document.getElementById("watch").onclick=function(){document.getElementById("note").hidden=false};
+document.getElementById("close").onclick=function(){sheet.classList.remove("open")};
+sheet.onclick=function(e){if(e.target===sheet)sheet.classList.remove("open")};
+document.addEventListener("keydown",function(e){if(e.key==="Escape")sheet.classList.remove("open")});
+q.oninput=drawGrid;
+drawChips();drawGrid();
+var src=document.getElementById("src");
+src.textContent="Sample list. Live AniList data loads when the app runs on your own hosting.";
+fetch("https://graphql.anilist.co",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:"query{Page(perPage:24){media(type:ANIME,sort:POPULARITY_DESC,isAdult:false){title{english romaji}genres episodes seasonYear description(asHtml:false)coverImage{large}}}}"})})
+.then(function(r){return r.json()})
+.then(function(j){
+  var m=j.data.Page.media;
+  ANIME=m.map(function(x){return{t:x.title.english||x.title.romaji,g:(x.genres&&x.genres[0])||"Other",e:x.episodes||0,y:x.seasonYear||"",d:(x.description||"No description yet.").replace(/<[^>]*>/g,""),img:x.coverImage.large,c:["#4776E6","#1B1533"]}});
+  genres=["All"].concat(ANIME.map(function(a){return a.g}).filter(function(g,i,arr){return arr.indexOf(g)===i})).slice(0,9);
+  active="All";drawChips();drawGrid();
+  src.textContent="Live data from AniList";
+}).catch(function(){});
+</script>
+</body>
+</html>
