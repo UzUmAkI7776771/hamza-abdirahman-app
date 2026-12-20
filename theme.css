@@ -63,3 +63,10 @@ nav button.on{color:var(--acc)}
 .box b{display:block;font-size:1.7rem;font-weight:800}
 .box span{color:var(--mut)}
 .rc{width:72%;margin:0 auto 6px}
+.cw{flex:none;width:150px;scroll-snap-align:start}
+.cbtn{display:block;width:100%;margin-top:8px;padding:9px;border-radius:10px;background:var(--acc);color:#fff;font-weight:800;font-size:.82rem}
+.pbar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.2)}
+.pbar span{display:block;height:100%;background:var(--acc)}
+.prog{padding:0 18px 6px}
+.pr{display:flex;align-items:center;justify-content:space-between;border:1.5px solid #2a2a2a;border-radius:14px;padding:8px 10px;margin-top:6px;font-size:.95rem}
+.pb{width:40px;height:40px;border-radius:10px;background:#1a1a1a;font-size:1.3rem}

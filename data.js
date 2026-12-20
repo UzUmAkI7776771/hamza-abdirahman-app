@@ -6,10 +6,21 @@ var QD="query($id:Int){Media(id:$id,type:ANIME){"+LF+" description(asHtml:false)
 var QR="query($p:Int){Page(page:$p,perPage:1){media(type:ANIME,sort:POPULARITY_DESC,isAdult:false){"+LF+"}}}";
 var QS="query($a:Int,$b:Int,$p:Int){Page(page:$p,perPage:40){pageInfo{hasNextPage}airingSchedules(airingAt_greater:$a,airingAt_lesser:$b,sort:TIME){episode airingAt media{"+LF+" isAdult}}}}";
 
-function gql(q,v){
+function raw(q,v,t){
   return fetch(API,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:q,variables:v})})
-  .then(function(r){return r.json()})
-  .then(function(j){if(j.errors||!j.data)throw new Error("api");return j.data});
+  .then(function(r){
+    if(r.status===429&&!t){
+      var w=Math.min((+r.headers.get("Retry-After")||3)*1000,8000);
+      return new Promise(function(ok){setTimeout(ok,w)}).then(function(){return raw(q,v,1)});
+    }
+    return r.json();
+  });
+}
+function gql(q,v){
+  return raw(q,v,0).then(function(j){
+    if(j.errors||!j.data)throw new Error(j.errors&&j.errors[0]&&j.errors[0].message||"api");
+    return j.data;
+  });
 }
 function list(v){
   var d=["$p:Int","$n:Int"],a=["type:ANIME","isAdult:false"],x={p:v.p||1,n:v.n||24};
@@ -31,6 +42,13 @@ function lst(){try{return JSON.parse(localStorage.getItem("ha-list")||"[]")}catc
 function setLst(a){try{localStorage.setItem("ha-list",JSON.stringify(a))}catch(e){}}
 function inList(id){return lst().some(function(a){return a.id===id})}
 function toggle(a){var l=lst();if(inList(a.id)){l=l.filter(function(x){return x.id!==a.id})}else{l.unshift(a)}setLst(l)}
+
+function progAll(){try{return JSON.parse(localStorage.getItem("ha-prog")||"{}")}catch(e){return{}}}
+function putProg(p){try{localStorage.setItem("ha-prog",JSON.stringify(p))}catch(e){}}
+function getProg(id){return progAll()[id]||null}
+function saveProg(a,ep,url){var p=progAll(),o=p[a.id]||{};p[a.id]={a:a,ep:ep,url:url||o.url||"",ts:Date.now()};putProg(p)}
+function delProg(id){var p=progAll();delete p[id];putProg(p)}
+function contList(){var p=progAll();return Object.keys(p).map(function(k){return p[k]}).sort(function(x,y){return y.ts-x.ts})}
 
 function card(a,o){
   o=o||{};

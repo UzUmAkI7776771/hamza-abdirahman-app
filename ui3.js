@@ -1,3 +1,31 @@
+function progBox(a,url){
+  var w=el("div","prog");
+  function draw(){
+    w.innerHTML="";
+    var p=getProg(a.id);
+    if(!p){
+      var s=el("button","btn ghost","Track my episode progress");
+      s.onclick=function(){saveProg(a,1,url);draw()};
+      w.appendChild(s);return;
+    }
+    var r=el("div","pr"),mi=el("button","pb","\u2212"),pl=el("button","pb","+");
+    var lb=el("span",0,"Episode "+p.ep+(a.e?" of "+a.e:""));
+    mi.onclick=function(){if(p.ep>1){saveProg(a,p.ep-1);draw()}};
+    pl.onclick=function(){if(!a.e||p.ep<a.e){saveProg(a,p.ep+1);draw()}};
+    r.appendChild(mi);r.appendChild(lb);r.appendChild(pl);w.appendChild(r);
+    if(p.url){
+      var c=el("a","btn","Continue episode "+p.ep);
+      c.href=p.url;c.target="_blank";c.rel="noopener";
+      c.onclick=function(){saveProg(a,p.ep)};
+      w.appendChild(c);
+    }
+    var rm=el("button","btn ghost","Stop tracking");
+    rm.onclick=function(){delProg(a.id);draw()};
+    w.appendChild(rm);
+  }
+  draw();
+  return{el:w,draw:draw};
+}
 function pDet(v,id){
   if(!id){location.hash="#home";return}
   v.appendChild(backBtn());
@@ -18,19 +46,25 @@ function pDet(v,id){
     w.appendChild(mt);h.appendChild(w);box.appendChild(h);
     if(a.g.length){var tg=el("div","tags");a.g.forEach(function(g){tg.appendChild(el("span",0,g))});box.appendChild(tg)}
     box.appendChild(el("p","desc",(m.description||"No description yet.").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]*>/g,"")));
-    var acts=el("div","acts");
     var links=(m.externalLinks||[]).filter(function(l){return l.type==="STREAMING"&&/^https?:/.test(l.url)});
     if(!links.length)links=[{site:"",url:"https://www.google.com/search?q="+encodeURIComponent(a.t+" anime where to watch")}];
+    var pg=progBox(a,links[0].url);
+    box.appendChild(pg.el);
+    var acts=el("div","acts");
     links.forEach(function(l){
       var x=el("a","btn",l.site?"Watch on "+l.site:"Find where to watch");
-      x.href=l.url;x.target="_blank";x.rel="noopener";acts.appendChild(x);
+      x.href=l.url;x.target="_blank";x.rel="noopener";
+      x.onclick=function(){var p=getProg(a.id);saveProg(a,p?p.ep:1,l.url);pg.draw()};
+      acts.appendChild(x);
     });
     var lb=el("button","btn ghost");
     function sl(){lb.textContent=inList(a.id)?"Remove from Library":"Add to Library"}
     sl();lb.onclick=function(){toggle(a);sl()};
     acts.appendChild(lb);box.appendChild(acts);
-  }).catch(function(){
-    box.innerHTML="";box.appendChild(el("div","note","Can't load this anime. Check your internet."));
+  }).catch(function(e){
+    box.innerHTML="";
+    box.appendChild(el("div","note","Can't load this anime ("+((e&&e.message)||"error")+")."));
+    var rb=el("button","more","Retry");rb.onclick=route;box.appendChild(rb);
   });
 }
 var TABS=[
