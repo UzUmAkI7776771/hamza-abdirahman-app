@@ -2,7 +2,6 @@ function $(i){return document.getElementById(i)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 var API="https://graphql.anilist.co";
 var LF="id title{english romaji}format episodes status seasonYear averageScore genres coverImage{large}nextAiringEpisode{episode}";
-var QL="query($p:Int,$n:Int,$s:String,$g:String,$o:[MediaSort],$st:MediaStatus,$pop:Int){Page(page:$p,perPage:$n){pageInfo{hasNextPage}media(type:ANIME,search:$s,genre:$g,sort:$o,status:$st,popularity_greater:$pop,isAdult:false){"+LF+"}}}";
 var QD="query($id:Int){Media(id:$id,type:ANIME){"+LF+" description(asHtml:false) duration studios(isMain:true){nodes{name}} externalLinks{site url type}}}";
 var QR="query($p:Int){Page(page:$p,perPage:1){media(type:ANIME,sort:POPULARITY_DESC,isAdult:false){"+LF+"}}}";
 var QS="query($a:Int,$b:Int,$p:Int){Page(page:$p,perPage:40){pageInfo{hasNextPage}airingSchedules(airingAt_greater:$a,airingAt_lesser:$b,sort:TIME){episode airingAt media{"+LF+" isAdult}}}}";
@@ -11,6 +10,18 @@ function gql(q,v){
   return fetch(API,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query:q,variables:v})})
   .then(function(r){return r.json()})
   .then(function(j){if(j.errors||!j.data)throw new Error("api");return j.data});
+}
+function list(v){
+  var d=["$p:Int","$n:Int"],a=["type:ANIME","isAdult:false"],x={p:v.p||1,n:v.n||24};
+  if(v.s){d.push("$s:String");a.push("search:$s");x.s=v.s}
+  if(v.g){d.push("$g:String");a.push("genre:$g");x.g=v.g}
+  if(v.st){d.push("$st:MediaStatus");a.push("status:$st");x.st=v.st}
+  if(v.pop){d.push("$pop:Int");a.push("popularity_greater:$pop");x.pop=v.pop}
+  if(v.fm){d.push("$fm:MediaFormat");a.push("format:$fm");x.fm=v.fm}
+  if(v.sd){d.push("$sd:FuzzyDateInt");a.push("startDate_greater:$sd");x.sd=v.sd}
+  if(v.se){d.push("$se:FuzzyDateInt");a.push("startDate_lesser:$se");x.se=v.se}
+  d.push("$o:[MediaSort]");a.push("sort:$o");x.o=v.o||["POPULARITY_DESC"];
+  return gql("query("+d.join(",")+"){Page(page:$p,perPage:$n){pageInfo{hasNextPage}media("+a.join(",")+"){"+LF+"}}}",x);
 }
 function norm(x){
   var t=x.title||{};
@@ -39,7 +50,7 @@ function feed(v,c){
   function go(reset){
     if(reset){p=1;g.innerHTML=""}
     var t=++tk;n.textContent="Loading...";m.hidden=true;
-    gql(QL,{p:p,n:24,s:c.s||null,g:c.g||null,o:c.o||["POPULARITY_DESC"],st:c.st||null,pop:c.pop||null}).then(function(d){
+    list({p:p,n:24,s:c.s,g:c.g,o:c.o,st:c.st,pop:c.pop,fm:c.fm,sd:c.sd,se:c.se}).then(function(d){
       if(t!==tk)return;
       var pg=d.Page;
       pg.media.forEach(function(x){g.appendChild(card(norm(x),c))});

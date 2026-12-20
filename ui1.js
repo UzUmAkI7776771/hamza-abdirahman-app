@@ -1,11 +1,17 @@
 var HC={},HT={};
 var SECS=[
  {k:"trending",t:"Trending Now",o:["TRENDING_DESC"]},
- {k:"ongoing",t:"Ongoing",o:["POPULARITY_DESC"],st:"RELEASING",big:1,ep:1,sub:1,all:"View all \u2197"},
- {k:"soon",t:"Coming Soon",o:["POPULARITY_DESC"],st:"NOT_YET_RELEASED",big:1,sub:1,all:"View all \u2197"},
- {k:"recent",t:"Recently Updated",o:["UPDATED_AT_DESC"],st:"RELEASING",pop:3000,ep:1,sub:1},
- {k:"popular",t:"Popular Anime",o:["POPULARITY_DESC"],sub:1}
+ {k:"ongoing",t:"Ongoing",o:["POPULARITY_DESC"],st:"RELEASING",big:1,ep:1},
+ {k:"poprel",t:"Popular Releases",o:["POPULARITY_DESC"],back:1,past:1},
+ {k:"newrel",t:"Recently Released",o:["START_DATE_DESC"],past:1,pop:2000},
+ {k:"soon",t:"Coming Soon",o:["POPULARITY_DESC"],st:"NOT_YET_RELEASED",big:1},
+ {k:"movies",t:"Top Movies",o:["SCORE_DESC"],fm:"MOVIE",pop:10000,sc:1},
+ {k:"done",t:"Recently Finished",o:["END_DATE_DESC"],st:"FINISHED",pop:3000},
+ {k:"recent",t:"Recently Updated",o:["UPDATED_AT_DESC"],st:"RELEASING",pop:3000,ep:1},
+ {k:"popular",t:"Popular Anime",o:["POPULARITY_DESC"]}
 ];
+function dint(y){var d=new Date();d.setFullYear(d.getFullYear()+y);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
+function sargs(s){return{o:s.o,st:s.st,pop:s.pop,fm:s.fm,sd:s.back?dint(-s.back):0,se:s.past?dint(0):0}}
 function backBtn(){
   var b=el("button","back","\u2190 Back");
   b.onclick=function(){if(history.length>1)history.back();else location.hash="#home"};
@@ -17,27 +23,36 @@ function pHome(v){
     var b=el("button","tile",x[0]);b.onclick=function(){location.hash=x[1]};t.appendChild(b);
   });
   v.appendChild(t);
-  SECS.forEach(function(s){var box=el("div");v.appendChild(box);loadSec(s,box)});
+  var io=("IntersectionObserver" in window)?new IntersectionObserver(function(es){
+    es.forEach(function(e){if(e.isIntersecting){io.unobserve(e.target);e.target._go()}});
+  },{rootMargin:"500px"}):null;
+  SECS.forEach(function(s){
+    var box=el("div");box.style.minHeight="250px";
+    box.appendChild(secHead(s));v.appendChild(box);
+    box._go=function(){loadSec(s,box)};
+    if(io)io.observe(box);else box._go();
+  });
 }
 function secHead(s){
-  var h=el("div","sh"+(s.big?"":" sm"));
+  var h=el("div","sh");
   h.appendChild(el("h2",0,s.t));
-  var b=el("button",0,s.all||"See all");
+  var b=el("button",0,"See all \u2197");
   b.onclick=function(){location.hash="#l/"+s.k};
   h.appendChild(b);
   return h;
 }
 function showSec(s,box,items){
-  box.innerHTML="";box.appendChild(secHead(s));
+  box.innerHTML="";box.style.minHeight="";box.appendChild(secHead(s));
   var r=el("div","row"+(s.big?" big":""));
-  items.forEach(function(a){r.appendChild(card(a,s))});
+  items.forEach(function(a){r.appendChild(card(a,{ep:s.ep,sc:s.sc,sub:1}))});
   box.appendChild(r);
 }
 function loadSec(s,box){
   if(HC[s.k]&&Date.now()-HT[s.k]<6e5){showSec(s,box,HC[s.k]);return}
   box.innerHTML="";box.appendChild(secHead(s));
   var n=el("div","note","Loading...");box.appendChild(n);
-  gql(QL,{p:1,n:15,s:null,g:null,o:s.o,st:s.st||null,pop:s.pop||null}).then(function(d){
+  var q=sargs(s);q.p=1;q.n=15;
+  list(q).then(function(d){
     HC[s.k]=d.Page.media.map(norm);HT[s.k]=Date.now();showSec(s,box,HC[s.k]);
   }).catch(function(){
     n.textContent="Can't load. Tap to retry.";
@@ -49,7 +64,8 @@ function pList(v,k){
   if(!s){location.hash="#home";return}
   v.appendChild(backBtn());
   v.appendChild(el("h1","pt",s.t));
-  feed(v,{o:s.o,st:s.st,pop:s.pop,ep:s.ep,sub:1}).go(true);
+  var c=sargs(s);c.ep=s.ep;c.sc=s.sc;c.sub=1;
+  feed(v,c).go(true);
 }
 var GEN=["All","Action","Adventure","Comedy","Drama","Fantasy","Horror","Romance","Sci-Fi","Slice of Life","Sports","Mystery"];
 function pSearch(v){
