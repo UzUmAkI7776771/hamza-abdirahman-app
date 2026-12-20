@@ -27,6 +27,135 @@ function progBox(a,url){
   return{el:w,draw:draw};
 }
 function pDet(v,id){
+  
+function makeAnimePlayer(a){
+  var wrap=el("div","anime-player");
+  var heading=el("h2",0,"Watch anime");
+  var video=el("video","anime-video");
+  video.controls=true;
+  video.playsInline=true;
+  video.preload="metadata";
+  if(a.img) video.poster=a.img;
+
+  var status=el("div","note","Select an episode to start watching.");
+  var controls=el("div","player-controls");
+  var episode=el("select","ep-select");
+  var sources=el("div","source-list");
+  var currentHls=null;
+  var currentEp=1;
+
+  var all=window.ANIME_SOURCES||{};
+
+  function getSources(ep){
+    return (all[a.id]&&all[a.id][ep])||[];
+  }
+
+  function stopPlayer(){
+    if(currentHls){
+      currentHls.destroy();
+      currentHls=null;
+    }
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  }
+
+  function playSource(source){
+    if(!source||!/^https?:\/\//i.test(source.url)){
+      status.textContent="Invalid video source.";
+      return;
+    }
+
+    stopPlayer();
+    status.textContent="Loading video...";
+
+    var type=source.type||
+      (source.url.split("?")[0].toLowerCase().endsWith(".m3u8")
+        ?"m3u8":"mp4");
+
+    if(type==="m3u8"){
+      if(video.canPlayType("application/vnd.apple.mpegurl")){
+        video.src=source.url;
+        video.play().catch(function(){});
+      }else if(window.Hls&&Hls.isSupported()){
+        currentHls=new Hls();
+        currentHls.loadSource(source.url);
+        currentHls.attachMedia(video);
+
+        currentHls.on(Hls.Events.MANIFEST_PARSED,function(){
+          video.play().catch(function(){});
+        });
+
+        currentHls.on(Hls.Events.ERROR,function(event,data){
+          if(data.fatal){
+            status.textContent="Unable to play this stream. Try another source.";
+          }
+        });
+      }else{
+        status.textContent="HLS playback is not supported on this device.";
+        return;
+      }
+    }else if(type==="mp4"){
+      video.src=source.url;
+      video.play().catch(function(){});
+    }else{
+      status.textContent="Unsupported video format.";
+      return;
+    }
+
+    status.textContent="Episode "+currentEp+" • "+(source.label||"Streaming");
+    saveProg(a,currentEp,source.url);
+  }
+
+  function loadEpisode(ep){
+    currentEp=ep;
+    stopPlayer();
+    sources.innerHTML="";
+
+    var list=getSources(ep);
+
+    if(!list.length){
+      status.textContent="No video sources available for episode "+ep+".";
+      return;
+    }
+
+    list.forEach(function(s){
+      var b=el("button","btn ghost",s.label||"Server");
+      b.onclick=function(){
+        playSource(s);
+      };
+      sources.appendChild(b);
+    });
+
+    status.textContent="Choose a server for episode "+ep+".";
+  }
+
+  var total=Math.max(1,Number(a.e)||1);
+
+  for(var i=1;i<=total;i++){
+    var option=document.createElement("option");
+    option.value=i;
+    option.textContent="Episode "+i;
+    episode.appendChild(option);
+  }
+
+  episode.onchange=function(){
+    loadEpisode(Number(episode.value));
+  };
+
+  controls.appendChild(episode);
+  wrap.appendChild(heading);
+  wrap.appendChild(video);
+  wrap.appendChild(controls);
+  wrap.appendChild(sources);
+  wrap.appendChild(status);
+
+  return {
+    el:wrap,
+    loadEpisode:loadEpisode
+  };
+}
+
   if(!id){location.hash="#home";return}
   v.appendChild(backBtn());
   var box=el("div");v.appendChild(box);
