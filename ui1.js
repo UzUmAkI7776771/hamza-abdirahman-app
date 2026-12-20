@@ -48,7 +48,7 @@ function contCard(p){
   if(a.e){var bar=el("div","pbar"),f=el("span");f.style.width=Math.min(100,Math.round(p.ep/a.e*100))+"%";bar.appendChild(f);ph.appendChild(bar)}
   w.appendChild(c);
   var cb=el("button","cbtn","Continue EP "+p.ep+" \u25B6");
-  cb.onclick=function(){saveProg(a,p.ep);if(p.url)window.open(p.url,"_blank","noopener");else location.hash="#a/"+a.id};
+  cb.onclick=function(){if(getMap(a.id)){location.hash="#w/"+a.id;return}saveProg(a,p.ep);if(p.url)window.open(p.url,"_blank","noopener");else location.hash="#a/"+a.id};
   w.appendChild(cb);
   return w;
 }
