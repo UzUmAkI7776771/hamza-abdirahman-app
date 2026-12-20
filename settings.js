@@ -81,40 +81,81 @@ function addUI(b,draw){
 /* ---------- Extensions (data-only, no code is executed) ---------- */
 var RC={};
 function repos(){return jget("ha-repos",[])}
-function fj(u){
-  return fetch(u,{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()});
+function normUrl(u){
+  u=String(u||"").trim();
+  if(!u)throw new Error("Paste a link first.");
+  if(/^http:\/\//i.test(u))throw new Error("Use https:// (http links are blocked for security).");
+  if(!/^https:\/\//i.test(u))throw new Error("The link must start with https://");
+  var m=u.match(/^https:\/\/github\.com\/([^\/]+)\/([^\/]+)\/(?:blob|raw)\/(.+)$/i);
+  if(m)return"https://raw.githubusercontent.com/"+m[1]+"/"+m[2]+"/"+m[3].replace(/[?#].*$/,"");
+  if(/^https:\/\/github\.com\//i.test(u)){
+    if(/^https:\/\/github\.com\/[^\/]+\/[^\/]+?(\.git)?\/?$/i.test(u))throw new Error("That's a GitHub project page, not a JSON file. Open the .json file on GitHub, tap Raw, and paste that link.");
+    throw new Error("That's a GitHub web page. Open the .json file, tap Raw, and paste that link.");
+  }
+  try{new URL(u)}catch(e){throw new Error("That isn't a valid link.")}
+  return u;
 }
-function okUrl(u){return /^https:\/\/\S+$/.test(String(u||""))}
+function fetchJson(u){
+  return fetch(u,{cache:"no-store"}).then(function(r){
+    if(!r.ok)throw new Error("HTTP "+r.status+(r.statusText?" "+r.statusText:"")+(r.status===404?" (file not found, check the link)":""));
+    return r.text();
+  },function(){
+    throw new Error("Network or CORS error: the server can't be reached, or it doesn't allow web apps to read this file. Files on GitHub Pages and raw.githubusercontent.com work.");
+  }).then(function(tx){
+    if(tx.length>3e6)throw new Error("File is too large (over 3 MB).");
+    if(/^\s*</.test(tx))throw new Error("This link returned a web page (HTML), not JSON. On GitHub use the Raw link.");
+    try{return JSON.parse(tx)}catch(e){throw new Error("Invalid JSON: "+e.message)}
+  });
+}
 function newer(a,b){
   var x=String(a).split("."),y=String(b).split(".");
   for(var i=0;i<3;i++){var p=+x[i]||0,q=+y[i]||0;if(p!==q)return p>q}
   return false;
 }
-function checkRepo(j){
-  if(!j||!Array.isArray(j.extensions))throw new Error("Not a valid repository (no extensions list)");
-  return{name:String(j.name||"Repository").slice(0,60),extensions:j.extensions.filter(function(x){
-    return x&&/^[\w.-]{1,60}$/.test(String(x.id))&&x.name&&x.version&&okUrl(x.url);
-  }).slice(0,200).map(function(x){
-    return{id:String(x.id),name:String(x.name).slice(0,60),version:String(x.version).slice(0,20),description:String(x.description||"").slice(0,200),author:String(x.author||"").slice(0,60),url:String(x.url)};
-  })};
+function slug(s){return String(s).toLowerCase().replace(/[^\w.-]+/g,"-").replace(/^-+|-+$/g,"").slice(0,60)}
+function inspectRepo(j,base){
+  var list,name="Repository",desc="";
+  if(Array.isArray(j))list=j;
+  else if(j&&typeof j==="object"){
+    if(Array.isArray(j.extensions)){list=j.extensions;name=j.name||name;desc=j.description||""}
+    else if(j.pluginLists||j.manifestVersion)throw new Error("This is a CloudStream repository (it lists Android plugins). Those can't run in a web app. This app needs a repository like {\"extensions\":[...]}.");
+    else throw new Error("Not in this app's format. Found: "+(Object.keys(j).slice(0,8).join(", ")||"nothing")+". Expected a list named \"extensions\".");
+  }else throw new Error("The file isn't a JSON object or list.");
+  var ext=[],skip=[];
+  list.slice(0,300).forEach(function(x,i){
+    var label="Entry "+(i+1)+(x&&x.name?" ("+x.name+")":""),why="";
+    if(!x||typeof x!=="object"){skip.push(label+": not an object");return}
+    var id=String(x.id||slug(x.name||"")),url="";
+    if(x.url)try{url=new URL(String(x.url),base).href}catch(e){}
+    if(!/^[\w.-]{1,60}$/.test(id))why="missing or invalid id";
+    else if(!x.name)why="missing name";
+    else if(!x.url)why="missing url";
+    else if(!/^https:\/\//.test(url))why="url must be https";
+    if(why){skip.push(label+": "+why);return}
+    ext.push({id:id,name:String(x.name).slice(0,60),version:String(x.version||"0.0.0").slice(0,20),description:String(x.description||"").slice(0,200),author:String(x.author||"").slice(0,60),url:url});
+  });
+  return{name:String(name).slice(0,60),description:String(desc).slice(0,200),url:base,extensions:ext,skipped:skip};
 }
 function checkExt(j,m){
-  if(!j||String(j.id)!==m.id||!Array.isArray(j.entries))throw new Error("Invalid extension file");
-  var map={},n=0;
+  if(!j||typeof j!=="object")throw new Error("Extension file isn't a JSON object.");
+  if(j.id!==undefined&&String(j.id)!==m.id)throw new Error("Extension id mismatch: the file says \""+j.id+"\" but the repository says \""+m.id+"\".");
+  if(!Array.isArray(j.entries))throw new Error("Extension file has no \"entries\" list.");
+  var map={},n=0,bad=0;
   j.entries.slice(0,5000).forEach(function(e){
-    var id=+e.anilist;
-    if(!id||!Array.isArray(e.sources))return;
+    var id=+(e&&e.anilist);
+    if(!id||!Array.isArray(e.sources)){bad++;return}
     var ss=e.sources.map(function(s){
       var p=parseSrc(String(s&&s.link||""));
+      if(!p)bad++;
       return p?{type:p.type,ref:p.ref,name:String(s.name||srcLabel(p)).slice(0,50)}:null;
     }).filter(Boolean);
     if(ss.length){map[id]=ss;n++}
   });
-  if(!n)throw new Error("Extension has no valid sources");
-  return{map:map,count:n};
+  if(!n)throw new Error("No usable sources ("+bad+" entries or links rejected). Links must be YouTube, Internet Archive, or https .mp4/.m3u8 files, and each entry needs a numeric \"anilist\" id.");
+  return{map:map,count:n,rejected:bad};
 }
 function installExt(m,repo){
-  return fj(m.url).then(function(j){
+  return fetchJson(m.url).then(function(j){
     var r=checkExt(j,m),ex=exts(),old=ex[m.id];
     ex[m.id]={id:m.id,name:m.name,version:m.version,description:m.description,author:m.author,repo:repo,on:old?old.on:1,map:r.map,count:r.count,ts:Date.now()};
     jset("ha-ext",ex);
@@ -137,7 +178,7 @@ function loadRepos(done){
   if(!n){done();return}
   rs.forEach(function(r){
     RC[r.url]={st:"load"};
-    fj(r.url).then(function(j){RC[r.url]={st:"ok",d:checkRepo(j)}}).catch(function(e){RC[r.url]={st:"err",e:e.message||"error"}}).then(function(){if(--n===0)done()});
+    fetchJson(r.url).then(function(j){RC[r.url]={st:"ok",d:inspectRepo(j,r.url)}}).catch(function(e){RC[r.url]={st:"err",e:e.message||"error"}}).then(function(){if(--n===0)done()});
   });
 }
 function availableUpdate(x){
@@ -149,44 +190,65 @@ function availableUpdate(x){
   return f;
 }
 function tExt(b){
-  var alive=true;
+  var iv="",pv=null,perr="",open={};
   function draw(){
     b.innerHTML="";
     b.appendChild(el("h3",0,"Repositories"));
     var rs=repos();
     if(!rs.length)b.appendChild(el("div","note","No repositories yet. Add the https link to an extension repository (a JSON file)."));
     rs.forEach(function(r){
-      var c=RC[r.url],st=!c||c.st==="load"?"Loading...":c.st==="ok"?c.d.extensions.length+" extensions":"Couldn't load ("+c.e+")";
-      var rm=el("button","mini","Remove");
+      var c=RC[r.url],st=!c||c.st==="load"?"Loading...":c.st==="ok"?c.d.extensions.length+" extensions":"Couldn't load: "+c.e;
+      var bt=el("div","srow"),dt=el("button","mini",open[r.url]?"Hide":"Details"),rm=el("button","mini","Remove");
+      dt.onclick=function(){open[r.url]=!open[r.url];draw()};
       rm.onclick=function(){jset("ha-repos",repos().filter(function(x){return x.url!==r.url}));delete RC[r.url];draw()};
-      var rw=row(r.name||r.url,st,rm);rw.appendChild(el("small","u",r.url));b.appendChild(rw);
+      bt.appendChild(dt);bt.appendChild(rm);
+      var rw=row(r.name||r.url,st,bt);rw.appendChild(el("small","u",r.url));
+      if(open[r.url]&&c&&c.st==="ok"){
+        if(c.d.description)rw.appendChild(el("small","u",c.d.description));
+        rw.appendChild(el("small","u",c.d.extensions.length+" extensions"+(c.d.skipped.length?", "+c.d.skipped.length+" skipped":"")));
+        c.d.skipped.slice(0,5).forEach(function(t){rw.appendChild(el("small","u",t))});
+      }
+      b.appendChild(rw);
     });
-    var inp=el("input","in");inp.type="url";inp.placeholder="https://example.com/repository.json";
-    var msg=el("div","note","Extensions are data-only lists of video links. No code runs. Only add repositories that offer content you're authorized to stream.");
-    var add=el("button","btn","Add repository");
-    add.onclick=function(){
-      var u=inp.value.trim();
-      if(!okUrl(u)){msg.textContent="Use a full https:// link.";return}
-      if(repos().some(function(x){return x.url===u})){msg.textContent="That repository is already added.";return}
-      msg.textContent="Checking repository...";
-      fj(u).then(function(j){
-        var d=checkRepo(j),r=repos();r.push({url:u,name:d.name});jset("ha-repos",r);
-        RC[u]={st:"ok",d:d};draw();
-      }).catch(function(e){msg.textContent="Couldn't add it: "+(e.message||"error")+". The file must be public JSON on an https site that allows access."});
+    var inp=el("input","in");inp.type="url";inp.value=iv;inp.placeholder="https://example.com/repository.json";
+    inp.oninput=function(){iv=inp.value};
+    var chk=el("button","btn","Check repository");
+    chk.onclick=function(){
+      var u;
+      try{u=normUrl(inp.value)}catch(e){pv=null;perr=e.message;draw();return}
+      if(repos().some(function(x){return x.url===u})){pv=null;perr="That repository is already added.";draw();return}
+      chk.textContent="Checking...";
+      fetchJson(u).then(function(j){pv=inspectRepo(j,u);perr=""}).catch(function(e){pv=null;perr=e.message||"error"}).then(draw);
     };
-    b.appendChild(inp);b.appendChild(add);b.appendChild(msg);
+    b.appendChild(inp);b.appendChild(chk);
+    if(pv){
+      var g=el("div","grp");
+      g.appendChild(el("h4",0,pv.name));
+      if(pv.description)g.appendChild(el("div","meta",pv.description));
+      g.appendChild(el("div","meta",pv.url));
+      g.appendChild(el("div","meta",pv.extensions.length+" extensions"+(pv.skipped.length?", "+pv.skipped.length+" entries skipped":"")));
+      pv.extensions.slice(0,8).forEach(function(m){g.appendChild(el("div","meta","\u2022 "+m.name+" v"+m.version))});
+      pv.skipped.slice(0,5).forEach(function(t){g.appendChild(el("div","meta","\u26A0 "+t))});
+      var ad=el("button","btn","Add this repository"),cn=el("button","btn ghost","Cancel");
+      ad.onclick=function(){
+        var r=repos();r.push({url:pv.url,name:pv.name});jset("ha-repos",r);
+        RC[pv.url]={st:"ok",d:pv};iv="";pv=null;draw();
+      };
+      cn.onclick=function(){pv=null;draw()};
+      g.appendChild(ad);g.appendChild(cn);b.appendChild(g);
+    }
+    b.appendChild(el("div","note",perr||"Extensions are data-only lists of video links. No code runs. Only add repositories that offer content you're authorized to stream."));
 
     b.appendChild(el("h3",0,"Installed"));
     var ex=exts(),ks=Object.keys(ex);
     if(!ks.length)b.appendChild(el("div","note","No extensions installed."));
     ks.forEach(function(k){
-      var x=ex[k],up=availableUpdate(x),g=el("div","grp");
-      g.appendChild(el("h4",0,x.name));
-      g.appendChild(el("div","meta","v"+x.version+(x.author?" by "+x.author:"")+" \u00b7 "+x.count+" titles"));
-      if(x.description)g.appendChild(el("div","meta",x.description));
-      g.appendChild(el("div","meta","Status: "+(x.on?"Enabled":"Disabled")+(up?" \u00b7 Update available (v"+up.version+")":" \u00b7 Up to date")));
-      var bt=el("div","srow");
-      var tg=el("button","mini",x.on?"Disable":"Enable");
+      var x=ex[k],up=availableUpdate(x),g2=el("div","grp");
+      g2.appendChild(el("h4",0,x.name));
+      g2.appendChild(el("div","meta","v"+x.version+(x.author?" by "+x.author:"")+" \u00b7 "+x.count+" titles"));
+      if(x.description)g2.appendChild(el("div","meta",x.description));
+      g2.appendChild(el("div","meta","Status: "+(x.on?"Enabled":"Disabled")+(up?" \u00b7 Update available (v"+up.version+")":" \u00b7 Up to date")));
+      var bt=el("div","srow"),tg=el("button","mini",x.on?"Disable":"Enable");
       tg.onclick=function(){var e2=exts();e2[k].on=e2[k].on?0:1;jset("ha-ext",e2);draw()};
       bt.appendChild(tg);
       if(up){
@@ -195,7 +257,7 @@ function tExt(b){
         bt.appendChild(ub);
       }
       var un=el("button","mini","Uninstall");un.onclick=function(){uninstallExt(k);draw()};bt.appendChild(un);
-      g.appendChild(bt);b.appendChild(g);
+      g2.appendChild(bt);b.appendChild(g2);
     });
 
     b.appendChild(el("h3",0,"Available"));
@@ -209,10 +271,10 @@ function tExt(b){
       }
       c.d.extensions.forEach(function(m){
         any=true;
-        var g=el("div","grp"),inst=exts()[m.id];
-        g.appendChild(el("h4",0,m.name));
-        g.appendChild(el("div","meta","v"+m.version+(m.author?" by "+m.author:"")+" \u00b7 "+(c.d.name||"")));
-        if(m.description)g.appendChild(el("div","meta",m.description));
+        var g3=el("div","grp"),inst=exts()[m.id];
+        g3.appendChild(el("h4",0,m.name));
+        g3.appendChild(el("div","meta","v"+m.version+(m.author?" by "+m.author:"")+" \u00b7 "+(c.d.name||"")));
+        if(m.description)g3.appendChild(el("div","meta",m.description));
         var ib=el("button","btn ghost",inst?(newer(m.version,inst.version)?"Update to v"+m.version:"Installed"):"Install");
         if(!inst||newer(m.version,inst.version)){
           ib.onclick=function(){
@@ -220,7 +282,7 @@ function tExt(b){
             installExt(m,r.url).then(draw).catch(function(e){ib.textContent="Failed: "+(e.message||"error")});
           };
         }
-        g.appendChild(ib);b.appendChild(g);
+        g3.appendChild(ib);b.appendChild(g3);
       });
     });
     if(rs.length&&!any)b.appendChild(el("div","note","No extensions available in your repositories."));
