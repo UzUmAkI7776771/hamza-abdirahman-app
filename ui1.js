@@ -1,5 +1,6 @@
 var HC={},HT={};
 var SECS=[
+ {k:"watch",t:"Available to Watch",o:["POPULARITY_DESC"],ids:1,big:1},
  {k:"trending",t:"Trending Now",o:["TRENDING_DESC"]},
  {k:"ongoing",t:"Ongoing",o:["POPULARITY_DESC"],st:"RELEASING",big:1,ep:1},
  {k:"poprel",t:"Popular Releases",o:["POPULARITY_DESC"],back:1,past:1},
@@ -11,7 +12,7 @@ var SECS=[
  {k:"popular",t:"Popular Anime",o:["POPULARITY_DESC"]}
 ];
 function dint(y){var d=new Date();d.setFullYear(d.getFullYear()+y);return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
-function sargs(s){return{o:s.o,st:s.st,pop:s.pop,fm:s.fm,sd:s.back?dint(-s.back):0,se:s.past?dint(0):0}}
+function sargs(s){return{o:s.o,st:s.st,pop:s.pop,fm:s.fm,sd:s.back?dint(-s.back):0,se:s.past?dint(0):0,ids:s.ids?watchIds().slice(0,100):0}}
 function backBtn(){
   var b=el("button","back","\u2190 Back");
   b.onclick=function(){if(history.length>1)history.back();else location.hash="#home"};
@@ -33,7 +34,7 @@ function pHome(v){
   var io=("IntersectionObserver" in window)?new IntersectionObserver(function(es){
     es.forEach(function(e){if(e.isIntersecting){io.unobserve(e.target);e.target._go()}});
   },{rootMargin:"500px"}):null;
-  SECS.forEach(function(s){
+  SECS.filter(function(s){return !s.ids||watchIds().length}).forEach(function(s){
     var box=el("div");box.style.minHeight="250px";
     box.appendChild(secHead(s));v.appendChild(box);
     box._go=function(){loadSec(s,box)};
@@ -67,12 +68,13 @@ function showSec(s,box,items){
   box.appendChild(r);
 }
 function loadSec(s,box){
-  if(HC[s.k]&&Date.now()-HT[s.k]<6e5){showSec(s,box,HC[s.k]);return}
+  var ck=s.k+(s.ids?":"+watchIds().join(","):"");
+  if(HC[ck]&&Date.now()-HT[ck]<6e5){showSec(s,box,HC[ck]);return}
   box.innerHTML="";box.appendChild(secHead(s));
   var n=el("div","note","Loading...");box.appendChild(n);
   var q=sargs(s);q.p=1;q.n=15;
   list(q).then(function(d){
-    HC[s.k]=d.Page.media.map(norm);HT[s.k]=Date.now();showSec(s,box,HC[s.k]);
+    HC[ck]=d.Page.media.map(norm);HT[ck]=Date.now();showSec(s,box,HC[ck]);
   }).catch(function(){
     n.textContent="Can't load. Tap to retry.";
     n.onclick=function(){loadSec(s,box)};
@@ -95,8 +97,10 @@ function pSearch(v){
   [["POPULARITY_DESC","Popular"],["SCORE_DESC","Top rated"],["START_DATE_DESC","Newest"],["TRENDING_DESC","Trending"]].forEach(function(x){
     var o=el("option",0,x[1]);o.value=x[0];so.appendChild(o);
   });
-  w.appendChild(q);w.appendChild(so);v.appendChild(w);
-  var c={o:["POPULARITY_DESC"],sub:1,sc:1,s:"",g:""},ch=el("div","chips");
+  var won=false,wb=el("button","chip","\u25B6 Watchable");
+  wb.style.marginTop="10px";
+  w.appendChild(q);w.appendChild(so);w.appendChild(wb);v.appendChild(w);
+  var c={o:["POPULARITY_DESC"],sub:1,sc:1,s:"",g:"",ids:0},ch=el("div","chips");
   v.appendChild(ch);
   var f=feed(v,c),tm=null;
   GEN.forEach(function(g,i){
@@ -107,6 +111,7 @@ function pSearch(v){
     };
     ch.appendChild(b);
   });
+  wb.onclick=function(){won=!won;wb.className="chip"+(won?" on":"");c.ids=won?watchIds().slice(0,100):0;f.go(true)};
   q.oninput=function(){var t=q.value.trim();clearTimeout(tm);tm=setTimeout(function(){c.s=t;f.go(true)},450)};
   so.onchange=function(){c.o=[so.value];f.go(true)};
   f.go(true);

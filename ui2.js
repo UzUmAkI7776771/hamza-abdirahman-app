@@ -87,7 +87,8 @@ function pProf(v){
     if(!sure){sure=true;b2.textContent="Tap again to confirm";return}
     setLst([]);route();
   };
-  w.appendChild(b1);if(l.length)w.appendChild(b2);
+  var bs=el("button","btn","Playback & Streaming");bs.onclick=function(){location.hash="#s/servers"};
+  w.appendChild(bs);w.appendChild(b1);if(l.length)w.appendChild(b2);
   w.appendChild(el("div","note","Your library is saved on this phone. Anime data comes from AniList."));
   v.appendChild(w);
 }

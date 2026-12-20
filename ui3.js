@@ -50,6 +50,7 @@ function pDet(v,id){
     if(!links.length)links=[{site:"",url:"https://www.google.com/search?q="+encodeURIComponent(a.t+" anime where to watch")}];
     var pg=progBox(a,links[0].url);
     box.appendChild(pg.el);
+    syncExt(a);
     box.appendChild(srcBox(a));
     var acts=el("div","acts");
     links.forEach(function(l){
@@ -100,6 +101,7 @@ function route(){
   v.innerHTML="";
   if(k==="a"){pDet(v,parseInt(h[1],10)||0)}
   else if(k==="w"){pWatch(v,parseInt(h[1],10)||0)}
+  else if(k==="s"){tab="profile";pSettings(v,h[1])}
   else if(k==="l"){tab="home";pList(v,h[1])}
   else if(PAGES[k]){tab=k;PAGES[k](v)}
   else{location.hash="#home";return}

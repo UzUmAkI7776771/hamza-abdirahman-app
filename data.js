@@ -31,6 +31,7 @@ function list(v){
   if(v.fm){d.push("$fm:MediaFormat");a.push("format:$fm");x.fm=v.fm}
   if(v.sd){d.push("$sd:FuzzyDateInt");a.push("startDate_greater:$sd");x.sd=v.sd}
   if(v.se){d.push("$se:FuzzyDateInt");a.push("startDate_lesser:$se");x.se=v.se}
+  if(v.ids){d.push("$ids:[Int]");a.push("id_in:$ids");x.ids=v.ids}
   d.push("$o:[MediaSort]");a.push("sort:$o");x.o=v.o||["POPULARITY_DESC"];
   return gql("query("+d.join(",")+"){Page(page:$p,perPage:$n){pageInfo{hasNextPage}media("+a.join(",")+"){"+LF+"}}}",x);
 }
@@ -67,8 +68,10 @@ function feed(v,c){
   var p=1,tk=0,err=false;
   function go(reset){
     if(reset){p=1;g.innerHTML=""}
-    var t=++tk;n.textContent="Loading...";m.hidden=true;
-    list({p:p,n:24,s:c.s,g:c.g,o:c.o,st:c.st,pop:c.pop,fm:c.fm,sd:c.sd,se:c.se}).then(function(d){
+    var t=++tk;m.hidden=true;
+    if(c.ids&&!c.ids.length){g.innerHTML="";n.textContent="Nothing yet. Install an extension or add a server to an anime.";return}
+    n.textContent="Loading...";
+    list({p:p,n:24,s:c.s,g:c.g,o:c.o,st:c.st,pop:c.pop,fm:c.fm,sd:c.sd,se:c.se,ids:c.ids}).then(function(d){
       if(t!==tk)return;
       var pg=d.Page;
       pg.media.forEach(function(x){g.appendChild(card(norm(x),c))});
