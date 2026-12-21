@@ -101,3 +101,13 @@ select.sl{background:#111;color:#fff;border:1.5px solid #2a2a2a;border-radius:10
 .srow .st small{color:var(--mut);font-size:.75rem;font-weight:400}
 .grp .meta{font-size:.8rem;margin-bottom:4px}
 .sub{color:var(--soft);font-size:.9rem;margin:12px 0 6px}
+
+/* Liquid Glass */
+nav{background:rgba(12,12,12,.58);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);border-top:1px solid rgba(255,255,255,.09)}
+.rw,.grp,.box,.tile,.pr{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.06)}
+.chip{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12)}
+.chip.on{background:var(--acc);border-color:var(--acc)}
+.btn.ghost,.more,.epb{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12)}
+.mini{background:rgba(255,255,255,.1)}
+.mini.hot{outline:1.5px solid var(--acc);color:#fff}
+.ep,.sc{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}

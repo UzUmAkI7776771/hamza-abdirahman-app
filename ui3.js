@@ -95,6 +95,7 @@ function setNav(){TABS.forEach(function(t){$("n-"+t[0]).classList.toggle("on",t[
 function route(){
   if(WT){clearInterval(WT);WT=null}
   var pvd=document.querySelector&&document.querySelector("video");if(pvd)pvd.pause();
+  window._wsave=null;
   if(cur)SC[cur]=window.scrollY;
   cur=location.hash||"#home";
   var h=cur.slice(1).split("/"),k=h[0],v=$("app");
